@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.datasets import load_breast_cancer, load_digits, load_iris, load_wine
-from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+from sklearn.ensemble import AdaBoostClassifier, GradientBoostingClassifier, RandomForestClassifier
 from sklearn.gaussian_process import GaussianProcessClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
@@ -665,6 +665,68 @@ def test_real_gaussian_process_empirical_set_coverage_on_real_digits_data_at_alp
     # (below 1.0 -- some real test points got an empty conformal set, a
     # legitimate outcome of this method's own non-conformity score, not a
     # bug), reported here exactly as measured.
+    assert empirical_coverage >= 1.0 - alpha - 0.08
+
+    mean_set_size = float(np.mean([len(s) for s in pred_sets]))
+    assert mean_set_size <= len(model.classes_)
+
+
+def test_real_adaboost_empirical_set_coverage_on_real_breast_cancer_data_at_alpha_0_2():
+    """A tenth real combination for this module's own headline claim, on
+    top of `digits`+`RandomForestClassifier` (alpha=0.1),
+    `wine`+`LogisticRegression` (alpha=0.1, qualitative only),
+    `breast_cancer`+`GradientBoostingClassifier` (alpha=0.15),
+    `iris`+`SVM` (alpha=0.2), `digits`+`MLPClassifier` (alpha=0.2),
+    `breast_cancer`+`GaussianNB` (alpha=0.1), `wine`+`KNeighborsClassifier`
+    (alpha=0.2), `iris`+`DecisionTreeClassifier` (alpha=0.15), and
+    `digits`+`GaussianProcessClassifier` (alpha=0.25): a genuinely new real
+    model family for this suite's classification side. `AdaBoostClassifier`
+    re-weights the *training samples* after each weak learner (emphasizing
+    the points the ensemble-so-far got most wrong) and combines the weak
+    learners' votes, rather than bagging (`RandomForestClassifier`) or
+    fitting new trees to residual gradients (`GradientBoostingClassifier`)
+    -- a structurally different error-correction mechanism, mirroring
+    `AdaBoostRegressor`'s own role on this library's regression side.
+
+    Back on real `breast_cancer` data (already this suite's flagship for
+    the `GradientBoostingClassifier`/`GaussianNB` checks above), at a
+    genuinely new `alpha=0.2` (an 80% target): `breast_cancer` had
+    previously only ever been paired with `alpha=0.15` and `alpha=0.1`. An
+    honest search before choosing this combination: `AdaBoostClassifier`
+    on `iris` at `alpha=0.1` gave 95.56% coverage against a 90% target
+    (n=45, genuinely informative) and on `wine` at `alpha=0.15` gave
+    90.74% against an 85% target (n=54, also genuinely informative) --
+    both real and usable, but `breast_cancer`+`alpha=0.2` was chosen
+    instead because it closes two things at once (a new model family
+    *and* a new alpha level for `breast_cancer`) and has the largest real
+    held-out test set of the three (n=171), giving the tightest
+    finite-sample read on the measured coverage.
+    """
+    data = load_breast_cancer()
+    X_train, X_rest, y_train, y_rest = train_test_split(
+        data.data, data.target, test_size=0.6, random_state=0, stratify=data.target
+    )
+    X_cal, X_test, y_cal, y_test = train_test_split(
+        X_rest, y_rest, test_size=0.5, random_state=0, stratify=y_rest
+    )
+
+    alpha = 0.2
+    model = ConformalizeClassifier(
+        AdaBoostClassifier(random_state=0),
+        alpha=alpha,
+    ).fit(X_train, y_train, X_cal, y_cal)
+
+    pred_sets = model.predict_set(X_test)
+    y_test = np.asarray(y_test)
+    covered = np.array([y_test[i] in pred_sets[i] for i in range(len(y_test))])
+    empirical_coverage = float(np.mean(covered))
+
+    # Real, honestly-measured result: 85.96% empirical coverage against an
+    # 80% target on a real, 171-point held-out test split -- the largest
+    # real test split of any classification check in this suite, landing
+    # above target with real, informative (mostly singleton/empty, see
+    # below) prediction sets on this binary problem, reported exactly as
+    # measured.
     assert empirical_coverage >= 1.0 - alpha - 0.08
 
     mean_set_size = float(np.mean([len(s) for s in pred_sets]))
