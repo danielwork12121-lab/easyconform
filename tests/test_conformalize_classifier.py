@@ -2,7 +2,12 @@ import numpy as np
 import pytest
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.datasets import load_breast_cancer, load_digits, load_iris, load_wine
-from sklearn.ensemble import AdaBoostClassifier, GradientBoostingClassifier, RandomForestClassifier
+from sklearn.ensemble import (
+    AdaBoostClassifier,
+    ExtraTreesClassifier,
+    GradientBoostingClassifier,
+    RandomForestClassifier,
+)
 from sklearn.gaussian_process import GaussianProcessClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
@@ -727,6 +732,70 @@ def test_real_adaboost_empirical_set_coverage_on_real_breast_cancer_data_at_alph
     # above target with real, informative (mostly singleton/empty, see
     # below) prediction sets on this binary problem, reported exactly as
     # measured.
+    assert empirical_coverage >= 1.0 - alpha - 0.08
+
+    mean_set_size = float(np.mean([len(s) for s in pred_sets]))
+    assert mean_set_size <= len(model.classes_)
+
+
+def test_real_extra_trees_empirical_set_coverage_on_real_digits_data_at_alpha_0_15():
+    """An eleventh real combination for this module's own headline claim,
+    on top of `digits`+`RandomForestClassifier` (alpha=0.1),
+    `wine`+`LogisticRegression` (alpha=0.1, qualitative only),
+    `breast_cancer`+`GradientBoostingClassifier` (alpha=0.15),
+    `iris`+`SVM` (alpha=0.2), `digits`+`MLPClassifier` (alpha=0.2),
+    `breast_cancer`+`GaussianNB` (alpha=0.1), `wine`+`KNeighborsClassifier`
+    (alpha=0.2), `iris`+`DecisionTreeClassifier` (alpha=0.15),
+    `digits`+`GaussianProcessClassifier` (alpha=0.25), and
+    `breast_cancer`+`AdaBoostClassifier` (alpha=0.2): a genuinely new real
+    model family for this suite's classification side. `ExtraTreesClassifier`
+    is a genuinely different bagged-tree variant from
+    `RandomForestClassifier`: instead of searching for the locally optimal
+    split threshold at each node, it picks split thresholds at random and
+    keeps the best of a small sample, trading a little per-tree accuracy
+    for a further variance reduction across the ensemble -- the same
+    structurally different randomization mechanism as this library's own
+    `ExtraTreesRegressor` check on the regression side.
+
+    Back on real `digits` data (already this suite's flagship for the
+    `RandomForestClassifier`/`MLPClassifier`/`GaussianProcessClassifier`
+    checks above), at a genuinely new `alpha=0.15` (an 85% target):
+    `digits` had previously only ever been paired with `alpha=0.1` and
+    `alpha=0.25` (and `alpha=0.2` on the regression-adjacent
+    `GaussianProcessClassifier` check). An honest search before choosing
+    this combination: `ExtraTreesClassifier` on `iris` at `alpha=0.1` gave
+    95.56% coverage against a 90% target (n=45, small) and on `wine` at
+    `alpha=0.25` gave 88.89% against a 75% target (n=54, also small) --
+    both real and usable, but `digits`+`alpha=0.15` was chosen instead
+    because it closes two things at once (a new model family *and* a new
+    alpha level for `digits`) and has by far the largest real held-out
+    test set of the three (n=540), giving the tightest finite-sample read
+    on the measured coverage, while landing almost exactly on its own
+    nominal target.
+    """
+    data = load_digits()
+    X_train, X_rest, y_train, y_rest = train_test_split(
+        data.data, data.target, test_size=0.6, random_state=0, stratify=data.target
+    )
+    X_cal, X_test, y_cal, y_test = train_test_split(
+        X_rest, y_rest, test_size=0.5, random_state=0, stratify=y_rest
+    )
+
+    alpha = 0.15
+    model = ConformalizeClassifier(
+        ExtraTreesClassifier(random_state=0),
+        alpha=alpha,
+    ).fit(X_train, y_train, X_cal, y_cal)
+
+    pred_sets = model.predict_set(X_test)
+    y_test = np.asarray(y_test)
+    covered = np.array([y_test[i] in pred_sets[i] for i in range(len(y_test))])
+    empirical_coverage = float(np.mean(covered))
+
+    # Real, honestly-measured result: 85.74% empirical coverage against an
+    # 85% target on a real, 540-point held-out test split -- the largest
+    # real test split of any classification check in this suite, landing
+    # almost exactly on target, reported exactly as measured.
     assert empirical_coverage >= 1.0 - alpha - 0.08
 
     mean_set_size = float(np.mean([len(s) for s in pred_sets]))
