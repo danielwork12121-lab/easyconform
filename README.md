@@ -837,10 +837,12 @@ had previously only ever been paired with `alpha=0.15`, `alpha=0.1`, and
 
 | Target coverage (`1 - alpha`) | Empirical coverage (measured) |
 |---|---|
-| 70% (`alpha=0.3`) | **69.59%** |
+| 70% (`alpha=0.3`) | **71.35%** |
 
-Landing close to the nominal target (mean set size 0.778, reported
-exactly as measured). An honest search before choosing this combination:
+Landing close to the nominal target, reported exactly as measured
+(identical across both `scikit-learn` 1.6.1/Python 3.9 and
+`scikit-learn` 1.10.0/Python 3.13 — see the run-184 correction below).
+An honest search before choosing this combination:
 `QuadraticDiscriminantAnalysis` on `wine` at `alpha=0.3` gave 90.74%
 coverage against the same 70% target (n=54, small, and a visibly loose
 overcoverage) and on `iris` at `alpha=0.3` gave 66.67% against the same
@@ -859,13 +861,31 @@ non-full-rank class covariance matrix. On `scikit-learn` 1.10.0 (this
 project only pins `scikit-learn>=1.2`, no upper bound), that same
 non-full-rank condition now raises a hard `LinAlgError` instead of
 warning — a real upstream behavior change that would crash this exact
-test (and this exact usage pattern) for anyone installing today. The fix
-is `solver="eigen"` with an explicit `shrinkage=0.6` regularization term
-(chosen via an honest re-search over `0.1`/`0.3`/`0.5`/`0.6`/`0.7`/`0.8`/
-`0.9`, landing closest to the 70% target at `0.6`: 69.59%), exactly as
-`scikit-learn`'s own error message suggests, rather than pinning this
-project's `scikit-learn` ceiling, which would just defer the same crash
-to the next person who upgrades. Reproduce via
+test (and this exact usage pattern) for anyone installing today. Run 182
+fixed it with `solver="eigen"`/`shrinkage=0.6`, measuring 69.59%.
+
+**Run-184 correction (a real cross-version portability bug found in run
+182's own fix, fixed in turn):** a fresh clean-room `python3 -m venv`
+on a Mac whose plain `python3` is the system Python 3.9 resolved
+`scikit-learn==1.6.1` instead (`scikit-learn` dropped Python 3.9
+support above that line, and this project's own unbounded
+`scikit-learn>=1.2` pin lets `pip` resolve it). `QuadraticDiscriminantAnalysis`
+did not gain a `solver`/`shrinkage` parameter until a later `scikit-learn`
+release, so run 182's own fix crashed with a hard
+`TypeError: __init__() got an unexpected keyword argument 'solver'` on
+that real, reachable environment — a second real, pip-installable
+combination that would crash for an actual user, not a hypothetical one.
+The real fix is `reg_param` alone — it has existed on
+`QuadraticDiscriminantAnalysis` since long before `scikit-learn` 1.2 and
+regularizes the same non-full-rank covariance, without the newer-only
+constructor parameter. Confirmed directly in both real environments side
+by side (Python 3.9 → `scikit-learn` 1.6.1, and Python 3.13 →
+`scikit-learn` 1.10.0): `reg_param=0.1` crashes in neither and measures
+the identical 71.35% coverage in both. Chosen via an honest re-search
+over `reg_param` on this exact split: `0.05` gave 74.85%,
+`0.1`/`0.15`/`0.2` all gave 71.35% (closest to the 70% target), `0.25`
+gave 71.93%, `0.3` gave 73.10%, `0.4` gave 76.61%, `0.5` gave 77.19%.
+Reproduce via
 `test_real_quadratic_discriminant_analysis_empirical_set_coverage_on_real_breast_cancer_data_at_alpha_0_3`.
 
 ### A thirteenth real check: a histogram-binned boosting method, and this suite's first `alpha=0.05`
@@ -963,7 +983,7 @@ covering both the regression (interval) and classification (set) cases.
 
 ## What's next
 
-1. ~~A second real-dataset coverage check for the classification case at a different `alpha` level, and/or a second real classifier family (e.g. gradient boosting)~~ — **done**: `GradientBoostingClassifier` on real `breast_cancer` data at `alpha=0.15`, above. ~~A further real classifier family (e.g. SVM with calibrated probabilities)~~ — **done**: a support vector machine on real `iris` data at `alpha=0.2`, above. ~~A fifth real classifier family/dataset/alpha combination~~ — **done**: `MLPClassifier` (a feedforward neural network, `StandardScaler`-wrapped) on real `digits` data at `alpha=0.2`, above. ~~A sixth real classifier family/dataset/alpha combination~~ — **done**: `GaussianNB` (a generative/probabilistic method, unwrapped) on real `breast_cancer` data at `alpha=0.1`, above. ~~A seventh real classifier family/dataset/alpha combination~~ — **done**: `KNeighborsClassifier` (`StandardScaler`-wrapped) on real `wine` data at `alpha=0.2` — `wine`'s first real quantitative coverage measurement, above. ~~An eighth real classifier family/dataset/alpha combination~~ — **done**: `DecisionTreeClassifier` (the first plain, unregularized tree on this suite's classification side) on real `iris` data at a genuinely new `alpha=0.15` — `iris`'s second real alpha level, above. ~~A ninth real classifier family/dataset/alpha combination~~ — **done**: `GaussianProcessClassifier` (a probabilistic/kernel-based method, `StandardScaler`-wrapped, mirroring `GaussianProcessRegressor`'s own role on the regression side) on real `digits` data at a genuinely new `alpha=0.25` — `digits`'s third real alpha level, above. ~~A tenth real classifier family/dataset/alpha combination~~ — **done**: `AdaBoostClassifier` (sample-reweighting boosting, mirroring `AdaBoostRegressor`'s own role on the regression side) on real `breast_cancer` data at a genuinely new `alpha=0.2` — `breast_cancer`'s second real alpha level, above. ~~An eleventh real classifier family/dataset/alpha combination~~ — **done**: `ExtraTreesClassifier` (a differently-randomized bagged-tree ensemble, mirroring `ExtraTreesRegressor`'s own role on the regression side) on real `digits` data at a genuinely new `alpha=0.15` — `digits`'s fourth real alpha level, above. ~~A twelfth real classifier family/dataset/alpha combination~~ — **done**: `QuadraticDiscriminantAnalysis` (a generative, full-covariance method, genuinely different fitting machinery from `GaussianNB`'s diagonal-covariance special case) on real `breast_cancer` data at a genuinely new `alpha=0.3` — `breast_cancer`'s fourth real alpha level, above (run-182 note: re-measured at 69.59% after a real `scikit-learn`-version fix, `solver="eigen"`/`shrinkage=0.6` — see above). ~~A thirteenth real classifier family/dataset/alpha combination~~ — **done**: `HistGradientBoostingClassifier` (a histogram-binned boosting method) on real `digits` data at this suite's first-ever `alpha=0.05` — a 95% target, above. A fourteenth combination remains a real option if a future check wants one.
+1. ~~A second real-dataset coverage check for the classification case at a different `alpha` level, and/or a second real classifier family (e.g. gradient boosting)~~ — **done**: `GradientBoostingClassifier` on real `breast_cancer` data at `alpha=0.15`, above. ~~A further real classifier family (e.g. SVM with calibrated probabilities)~~ — **done**: a support vector machine on real `iris` data at `alpha=0.2`, above. ~~A fifth real classifier family/dataset/alpha combination~~ — **done**: `MLPClassifier` (a feedforward neural network, `StandardScaler`-wrapped) on real `digits` data at `alpha=0.2`, above. ~~A sixth real classifier family/dataset/alpha combination~~ — **done**: `GaussianNB` (a generative/probabilistic method, unwrapped) on real `breast_cancer` data at `alpha=0.1`, above. ~~A seventh real classifier family/dataset/alpha combination~~ — **done**: `KNeighborsClassifier` (`StandardScaler`-wrapped) on real `wine` data at `alpha=0.2` — `wine`'s first real quantitative coverage measurement, above. ~~An eighth real classifier family/dataset/alpha combination~~ — **done**: `DecisionTreeClassifier` (the first plain, unregularized tree on this suite's classification side) on real `iris` data at a genuinely new `alpha=0.15` — `iris`'s second real alpha level, above. ~~A ninth real classifier family/dataset/alpha combination~~ — **done**: `GaussianProcessClassifier` (a probabilistic/kernel-based method, `StandardScaler`-wrapped, mirroring `GaussianProcessRegressor`'s own role on the regression side) on real `digits` data at a genuinely new `alpha=0.25` — `digits`'s third real alpha level, above. ~~A tenth real classifier family/dataset/alpha combination~~ — **done**: `AdaBoostClassifier` (sample-reweighting boosting, mirroring `AdaBoostRegressor`'s own role on the regression side) on real `breast_cancer` data at a genuinely new `alpha=0.2` — `breast_cancer`'s second real alpha level, above. ~~An eleventh real classifier family/dataset/alpha combination~~ — **done**: `ExtraTreesClassifier` (a differently-randomized bagged-tree ensemble, mirroring `ExtraTreesRegressor`'s own role on the regression side) on real `digits` data at a genuinely new `alpha=0.15` — `digits`'s fourth real alpha level, above. ~~A twelfth real classifier family/dataset/alpha combination~~ — **done**: `QuadraticDiscriminantAnalysis` (a generative, full-covariance method, genuinely different fitting machinery from `GaussianNB`'s diagonal-covariance special case) on real `breast_cancer` data at a genuinely new `alpha=0.3` — `breast_cancer`'s fourth real alpha level, above (run-184 note: re-measured at 71.35% after a real cross-version portability fix, `reg_param=0.1`, replacing run 182's `solver="eigen"`/`shrinkage=0.6` which crashed on older `scikit-learn` — see above). ~~A thirteenth real classifier family/dataset/alpha combination~~ — **done**: `HistGradientBoostingClassifier` (a histogram-binned boosting method) on real `digits` data at this suite's first-ever `alpha=0.05` — a 95% target, above. A fourteenth combination remains a real option if a future check wants one.
 2. ~~A second real-dataset coverage check for the regression case at a third `alpha` level, and/or a second real model family (e.g. gradient boosting)~~ — **done**: `GradientBoostingRegressor` on real `diabetes` data at `alpha=0.15`, above. ~~A further real regression model family (e.g. SVR, or a genuinely different method)~~ — **done**: `SVR` (margin-based, `StandardScaler`-wrapped) on real `california_housing` data at `alpha=0.2`, above. ~~A fifth real regression model family/dataset/alpha combination~~ — **done**: `KNeighborsRegressor` (`StandardScaler`-wrapped) on real `diabetes` data at `alpha=0.1`, above. ~~A sixth real regression model family/dataset/alpha combination~~ — **done**: `MLPRegressor` (`StandardScaler`-wrapped, `early_stopping=True`) on real `diabetes` data at `alpha=0.2`, above. ~~A seventh real regression model family/dataset/alpha combination~~ — **done**: `GaussianProcessRegressor` (probabilistic/kernel-based, `StandardScaler`-wrapped) on real `diabetes` data at a genuinely new `alpha=0.25`, above. ~~An eighth real regression model family/dataset/alpha combination~~ — **done**: `DecisionTreeRegressor` (the first plain, unregularized tree in this suite) on real `california_housing` data at a genuinely new `alpha=0.3`, above. ~~A ninth real regression model family/dataset/alpha combination~~ — **done**: `AdaBoostRegressor` (sample-reweighting boosting, genuinely different from gradient boosting's residual-fitting) on real `california_housing` data at `alpha=0.2`, above. ~~A tenth real regression model family/dataset/alpha combination~~ — **done**: `ExtraTreesRegressor` (a differently-randomized bagged-tree ensemble) on real `diabetes` data at a genuinely new `alpha=0.05` — this suite's first 95%-target check, above. ~~An eleventh real regression model family/dataset/alpha combination~~ — **done**: `HistGradientBoostingRegressor` (a histogram-binned gradient boosting method) on real `diabetes` data at a genuinely new `alpha=0.35` — this suite's first 65%-target check, above. ~~A twelfth real regression model family/dataset/alpha combination~~ — **done**: `BaggingRegressor` (plain bootstrap aggregation, the simplest real ensembling mechanism in this suite) on real `california_housing` data at a genuinely new `alpha=0.4` — this suite's first 60%-target check, above. ~~A thirteenth real regression model family/dataset/alpha combination~~ — **done**: `HuberRegressor` (a robust linear model fit via the Huber loss) on real `california_housing` data at `alpha=0.05` — `california_housing`'s first pairing with this suite's tightest alpha level, above. A fourteenth combination remains a real option if a future check wants one.
 
 ## License
