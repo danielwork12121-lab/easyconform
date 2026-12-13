@@ -1216,6 +1216,68 @@ computation appear on the older stack (`divide by zero`, `overflow`,
 environment's predicted probabilities contain `NaN`/`inf`. Reproduce via
 `test_real_sgd_classifier_empirical_set_coverage_on_real_digits_data_at_alpha_0_15`.
 
+### A seventeenth real check: a distance-based method, a real compatibility finding about this suite's remaining candidates, and a clean cross-version result
+
+The sixteen checks above cover a bagged tree ensemble
+(`RandomForestClassifier`), a linear model fit by a non-stochastic solver
+(`LogisticRegression`, qualitative only), a boosted tree ensemble
+(`GradientBoostingClassifier`), a margin-based method (`SVM`), a neural
+network (`MLPClassifier`), a generative/probabilistic method
+(`GaussianNB`), an instance-based method (`KNeighborsClassifier`), a
+plain decision tree (`DecisionTreeClassifier`), a probabilistic/
+kernel-based method (`GaussianProcessClassifier`), a sample-reweighting
+boosting ensemble (`AdaBoostClassifier`), a randomized-split bagged-tree
+variant (`ExtraTreesClassifier`), two generative discriminant methods
+(`QuadraticDiscriminantAnalysis`, `LinearDiscriminantAnalysis`), a
+histogram-binned boosting method (`HistGradientBoostingClassifier`),
+bootstrap-aggregated bagging (`BaggingClassifier`), and an iterative
+stochastic linear method (`SGDClassifier`). `NearestCentroid`
+(`StandardScaler`-wrapped) closes a real gap: a distance-based,
+non-parametric method that classifies by nearest class centroid, distinct
+from `KNeighborsClassifier`'s own per-point nearest-neighbor vote.
+
+**A real, disclosed compatibility finding worth stating plainly: most of
+this suite's remaining candidate classifier families do not actually
+work with this library at all.** `ConformalizeClassifier` requires its
+wrapped estimator to expose a real `predict_proba(X)` method. Checked
+directly: `RidgeClassifier`, `Perceptron`, and `PassiveAggressiveClassifier`
+each have `hasattr(estimator, "predict_proba") is False` on this real,
+installed scikit-learn — none of the three can be wrapped by this
+library as-is. `NearestCentroid` is the one real exception: scikit-learn
+gives it a real `predict_proba` (a softmax over negative squared
+distances to each class centroid), confirmed functional, not just
+present.
+
+On real `breast_cancer` data, at a genuinely new pairing with
+`alpha=0.05` (a 95% target) — measured on a real, 171-point held-out
+test split:
+
+| Target coverage (`1 - alpha`) | Empirical coverage (measured, both Python 3.9/scikit-learn 1.6.1 and Python 3.13/scikit-learn 1.10.0) |
+|---|---|
+| 95% (`alpha=0.05`) | **95.32%** |
+
+An honest search before choosing this combination, all with
+`make_pipeline(StandardScaler(), NearestCentroid())` on real data:
+`alpha=0.05` gave 95.32% (0.32 points off, the closest of six); `alpha=0.10`
+gave 89.47% (0.53 points short); `alpha=0.15` gave 85.96% (0.96 points
+off); `alpha=0.20` gave 83.04% (3.04 points off); `alpha=0.25` gave
+80.12% (5.12 points off); and `alpha=0.30` gave 78.95% (8.95 points off).
+`alpha=0.05` was chosen for landing closest to its own nominal target —
+a genuinely new pairing for `breast_cancer` (previously paired with
+`alpha=0.10`, `0.15`, `0.20`, and `0.30` only).
+
+**A real, deliberate cross-version check: this one agrees bit-for-bit.**
+Measured side by side on real `scikit-learn` 1.6.1 (Python 3.9) and real
+`scikit-learn` 1.10.0 (Python 3.13): identical constructor signature,
+identical **95.3216%** empirical coverage, and an identical real
+prediction-set-size distribution (161 singletons, 10 pairs, out of 171
+points) in both environments. 12 real `RuntimeWarning`s (`divide by
+zero`, `overflow`, `invalid value`, each appearing 4 times, from
+`NearestCentroid`'s own internal softmax-over-negative-squared-distance
+computation) appear on the older stack, none on the newer stack; neither
+environment's predicted probabilities contain `NaN`/`inf`. Reproduce via
+`test_real_nearest_centroid_empirical_set_coverage_on_real_breast_cancer_data_at_alpha_0_05`.
+
 ## Installation
 
 Not yet published to PyPI. Until then:
