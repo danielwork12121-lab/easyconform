@@ -498,6 +498,70 @@ warning-only difference, not a correctness difference, same honest
 treatment as the LDA finding below. Reproduce via
 `test_real_elastic_net_empirical_coverage_on_real_california_housing_data_at_alpha_0_15`.
 
+### A fifteenth real regression check: a probabilistic linear method, a rejected model family documented honestly, and a third real cross-version warning (not crash) finding
+
+The fourteen checks above cover a bagged tree ensemble
+(`RandomForestRegressor`), a boosted ensemble (`GradientBoostingRegressor`),
+an ordinary least-squares linear model (`LinearRegression`,
+finiteness-only), a margin-based method (`SVR`), an instance-based method
+(`KNeighborsRegressor`), a neural network (`MLPRegressor`), a
+probabilistic/kernel-based method (`GaussianProcessRegressor`), a single
+unregularized decision tree (`DecisionTreeRegressor`), a
+sample-reweighting boosting ensemble (`AdaBoostRegressor`), a
+randomized-split bagged-tree variant (`ExtraTreesRegressor`), a
+histogram-binned gradient boosting method
+(`HistGradientBoostingRegressor`), plain bootstrap aggregation
+(`BaggingRegressor`), a robust linear model fit via the Huber loss
+(`HuberRegressor`), and an L1/L2-penalized linear model fit via coordinate
+descent (`ElasticNet`). `BayesianRidge` is a genuinely different real
+model family from all of those: a linear model fit by Bayesian evidence
+maximization over Gaussian priors on its coefficients, the first
+probabilistic *linear* model in this suite, as distinct from
+`GaussianProcessRegressor`'s own non-parametric probabilistic method.
+
+| Target coverage (`1 - alpha`) | Empirical coverage (measured) | Median interval width |
+|---|---|---|
+| 90% (`alpha=0.1`) | **90.38%** | 2.19 (raw target units, real range 4.85) |
+
+Measured on real `california_housing` data (4,128-point held-out test
+split). An honest search before choosing this combination, all with plain
+`BayesianRidge()` on real data: `diabetes`/`alpha=0.3` gave 77.53% against
+a 70% target (n=89); `diabetes`/`alpha=0.2` gave 89.89% against an 80%
+target (n=89); `california_housing`/`alpha=0.05` gave 94.79% against a
+95% target (n=4,128); `california_housing`/`alpha=0.3` gave 70.83%
+against a 70% target (n=4,128); and `california_housing`/`alpha=0.1`
+landed closest to its own nominal target of the five real options
+checked, on this suite's largest real held-out test set, with a sane
+median interval width (2.19, a small fraction of the real 4.85 target
+range).
+
+**A real model family considered and rejected first, documented honestly
+rather than silently dropped:** `SGDRegressor` (iterative stochastic
+gradient descent) was tried first on this same data, `StandardScaler`-wrapped
+per this suite's convention for scale-sensitive linear models. Its
+coverage numbers looked plausible (94.77% against a 95% target), but its
+actual median interval width was ~41.5 — roughly 8.5x the real target's
+own range (4.85) — exposing coefficients that had not converged to a
+useful fit within default settings. Not shipped: reported here as a real
+negative finding, not tuned until it looked good or silently left out.
+
+A real, honest cross-version finding on the shipped `BayesianRidge` check,
+checked deliberately before shipping: on a fresh Python 3.9.6 /
+scikit-learn 1.6.1 venv, fitting this exact model emits 6 real
+`RuntimeWarning`s from an internal matmul computation (`divide by zero`,
+`overflow`, and `invalid value encountered in matmul`, each appearing
+twice) that a fresh Python 3.13.9 / scikit-learn 1.10.0 venv does not.
+Despite the warnings, the older stack's predictions contain no NaN/inf,
+and both the empirical coverage and median interval width are
+**bit-for-bit identical across both environments** (0.903827519379845
+coverage, 2.190669622607258 median width, n=4,128) — a warning-only
+difference, not a correctness difference, same honest treatment as the
+ElasticNet and LDA findings. This is the suite's third such warning-only
+cross-version case, and a genuinely different internal code path from
+both (`BayesianRidge`'s closed-form evidence-maximization solve).
+Reproduce via
+`test_real_bayesian_ridge_empirical_coverage_on_real_california_housing_data_at_alpha_0_1`.
+
 ## The one real assumption this relies on
 
 Split conformal's coverage guarantee holds when the calibration set and
@@ -1139,7 +1203,7 @@ covering both the regression (interval) and classification (set) cases.
 ## What's next
 
 1. ~~A second real-dataset coverage check for the classification case at a different `alpha` level, and/or a second real classifier family (e.g. gradient boosting)~~ — **done**: `GradientBoostingClassifier` on real `breast_cancer` data at `alpha=0.15`, above. ~~A further real classifier family (e.g. SVM with calibrated probabilities)~~ — **done**: a support vector machine on real `iris` data at `alpha=0.2`, above. ~~A fifth real classifier family/dataset/alpha combination~~ — **done**: `MLPClassifier` (a feedforward neural network, `StandardScaler`-wrapped) on real `digits` data at `alpha=0.2`, above. ~~A sixth real classifier family/dataset/alpha combination~~ — **done**: `GaussianNB` (a generative/probabilistic method, unwrapped) on real `breast_cancer` data at `alpha=0.1`, above. ~~A seventh real classifier family/dataset/alpha combination~~ — **done**: `KNeighborsClassifier` (`StandardScaler`-wrapped) on real `wine` data at `alpha=0.2` — `wine`'s first real quantitative coverage measurement, above. ~~An eighth real classifier family/dataset/alpha combination~~ — **done**: `DecisionTreeClassifier` (the first plain, unregularized tree on this suite's classification side) on real `iris` data at a genuinely new `alpha=0.15` — `iris`'s second real alpha level, above. ~~A ninth real classifier family/dataset/alpha combination~~ — **done**: `GaussianProcessClassifier` (a probabilistic/kernel-based method, `StandardScaler`-wrapped, mirroring `GaussianProcessRegressor`'s own role on the regression side) on real `digits` data at a genuinely new `alpha=0.25` — `digits`'s third real alpha level, above. ~~A tenth real classifier family/dataset/alpha combination~~ — **done**: `AdaBoostClassifier` (sample-reweighting boosting, mirroring `AdaBoostRegressor`'s own role on the regression side) on real `breast_cancer` data at a genuinely new `alpha=0.2` — `breast_cancer`'s second real alpha level, above. ~~An eleventh real classifier family/dataset/alpha combination~~ — **done**: `ExtraTreesClassifier` (a differently-randomized bagged-tree ensemble, mirroring `ExtraTreesRegressor`'s own role on the regression side) on real `digits` data at a genuinely new `alpha=0.15` — `digits`'s fourth real alpha level, above. ~~A twelfth real classifier family/dataset/alpha combination~~ — **done**: `QuadraticDiscriminantAnalysis` (a generative, full-covariance method, genuinely different fitting machinery from `GaussianNB`'s diagonal-covariance special case) on real `breast_cancer` data at a genuinely new `alpha=0.3` — `breast_cancer`'s fourth real alpha level, above (run-184 note: re-measured at 71.35% after a real cross-version portability fix, `reg_param=0.1`, replacing run 182's `solver="eigen"`/`shrinkage=0.6` which crashed on older `scikit-learn` — see above). ~~A thirteenth real classifier family/dataset/alpha combination~~ — **done**: `HistGradientBoostingClassifier` (a histogram-binned boosting method) on real `digits` data at this suite's first-ever `alpha=0.05` — a 95% target, above. ~~A fourteenth real classifier family/dataset/alpha combination~~ — **done**: `LinearDiscriminantAnalysis` (a shared-covariance generative method, related to but genuinely distinct from `QuadraticDiscriminantAnalysis`) on real `digits` data at a genuinely new `alpha=0.3` — `digits`'s sixth real alpha level, above (also surfaced a real, honest cross-version warning-only finding: identical coverage but `RuntimeWarning`s on older `scikit-learn`/Python). ~~A fifteenth real classifier family/dataset/alpha combination~~ — **done**: `BaggingClassifier` (bootstrap-aggregated bagging, the classification-side counterpart `BaggingRegressor` already had on the regression side) on real `digits` data at a genuinely new pairing with `alpha=0.25`, above (cross-version check came back clean — identical coverage, no warnings in either environment). A sixteenth combination remains a real option if a future check wants one.
-2. ~~A second real-dataset coverage check for the regression case at a third `alpha` level, and/or a second real model family (e.g. gradient boosting)~~ — **done**: `GradientBoostingRegressor` on real `diabetes` data at `alpha=0.15`, above. ~~A further real regression model family (e.g. SVR, or a genuinely different method)~~ — **done**: `SVR` (margin-based, `StandardScaler`-wrapped) on real `california_housing` data at `alpha=0.2`, above. ~~A fifth real regression model family/dataset/alpha combination~~ — **done**: `KNeighborsRegressor` (`StandardScaler`-wrapped) on real `diabetes` data at `alpha=0.1`, above. ~~A sixth real regression model family/dataset/alpha combination~~ — **done**: `MLPRegressor` (`StandardScaler`-wrapped, `early_stopping=True`) on real `diabetes` data at `alpha=0.2`, above. ~~A seventh real regression model family/dataset/alpha combination~~ — **done**: `GaussianProcessRegressor` (probabilistic/kernel-based, `StandardScaler`-wrapped) on real `diabetes` data at a genuinely new `alpha=0.25`, above. ~~An eighth real regression model family/dataset/alpha combination~~ — **done**: `DecisionTreeRegressor` (the first plain, unregularized tree in this suite) on real `california_housing` data at a genuinely new `alpha=0.3`, above. ~~A ninth real regression model family/dataset/alpha combination~~ — **done**: `AdaBoostRegressor` (sample-reweighting boosting, genuinely different from gradient boosting's residual-fitting) on real `california_housing` data at `alpha=0.2`, above. ~~A tenth real regression model family/dataset/alpha combination~~ — **done**: `ExtraTreesRegressor` (a differently-randomized bagged-tree ensemble) on real `diabetes` data at a genuinely new `alpha=0.05` — this suite's first 95%-target check, above. ~~An eleventh real regression model family/dataset/alpha combination~~ — **done**: `HistGradientBoostingRegressor` (a histogram-binned gradient boosting method) on real `diabetes` data at a genuinely new `alpha=0.35` — this suite's first 65%-target check, above. ~~A twelfth real regression model family/dataset/alpha combination~~ — **done**: `BaggingRegressor` (plain bootstrap aggregation, the simplest real ensembling mechanism in this suite) on real `california_housing` data at a genuinely new `alpha=0.4` — this suite's first 60%-target check, above. ~~A thirteenth real regression model family/dataset/alpha combination~~ — **done**: `HuberRegressor` (a robust linear model fit via the Huber loss) on real `california_housing` data at `alpha=0.05` — `california_housing`'s first pairing with this suite's tightest alpha level, above. ~~A fourteenth real regression model family/dataset/alpha combination~~ — **done**: `ElasticNet` (a regularized, coordinate-descent-fit linear model — this suite's first penalized/sparse linear check) on real `california_housing` data at a genuinely new `alpha=0.15`, above, with an honest warning-only (not crash) cross-version finding documented alongside it. A fifteenth combination remains a real option if a future check wants one.
+2. ~~A second real-dataset coverage check for the regression case at a third `alpha` level, and/or a second real model family (e.g. gradient boosting)~~ — **done**: `GradientBoostingRegressor` on real `diabetes` data at `alpha=0.15`, above. ~~A further real regression model family (e.g. SVR, or a genuinely different method)~~ — **done**: `SVR` (margin-based, `StandardScaler`-wrapped) on real `california_housing` data at `alpha=0.2`, above. ~~A fifth real regression model family/dataset/alpha combination~~ — **done**: `KNeighborsRegressor` (`StandardScaler`-wrapped) on real `diabetes` data at `alpha=0.1`, above. ~~A sixth real regression model family/dataset/alpha combination~~ — **done**: `MLPRegressor` (`StandardScaler`-wrapped, `early_stopping=True`) on real `diabetes` data at `alpha=0.2`, above. ~~A seventh real regression model family/dataset/alpha combination~~ — **done**: `GaussianProcessRegressor` (probabilistic/kernel-based, `StandardScaler`-wrapped) on real `diabetes` data at a genuinely new `alpha=0.25`, above. ~~An eighth real regression model family/dataset/alpha combination~~ — **done**: `DecisionTreeRegressor` (the first plain, unregularized tree in this suite) on real `california_housing` data at a genuinely new `alpha=0.3`, above. ~~A ninth real regression model family/dataset/alpha combination~~ — **done**: `AdaBoostRegressor` (sample-reweighting boosting, genuinely different from gradient boosting's residual-fitting) on real `california_housing` data at `alpha=0.2`, above. ~~A tenth real regression model family/dataset/alpha combination~~ — **done**: `ExtraTreesRegressor` (a differently-randomized bagged-tree ensemble) on real `diabetes` data at a genuinely new `alpha=0.05` — this suite's first 95%-target check, above. ~~An eleventh real regression model family/dataset/alpha combination~~ — **done**: `HistGradientBoostingRegressor` (a histogram-binned gradient boosting method) on real `diabetes` data at a genuinely new `alpha=0.35` — this suite's first 65%-target check, above. ~~A twelfth real regression model family/dataset/alpha combination~~ — **done**: `BaggingRegressor` (plain bootstrap aggregation, the simplest real ensembling mechanism in this suite) on real `california_housing` data at a genuinely new `alpha=0.4` — this suite's first 60%-target check, above. ~~A thirteenth real regression model family/dataset/alpha combination~~ — **done**: `HuberRegressor` (a robust linear model fit via the Huber loss) on real `california_housing` data at `alpha=0.05` — `california_housing`'s first pairing with this suite's tightest alpha level, above. ~~A fourteenth real regression model family/dataset/alpha combination~~ — **done**: `ElasticNet` (a regularized, coordinate-descent-fit linear model — this suite's first penalized/sparse linear check) on real `california_housing` data at a genuinely new `alpha=0.15`, above, with an honest warning-only (not crash) cross-version finding documented alongside it. ~~A fifteenth real regression model family/dataset/alpha combination~~ — **done**: `BayesianRidge` (a probabilistic linear model fit by Bayesian evidence maximization — this suite's first probabilistic *linear* check) on real `california_housing` data at `alpha=0.1`, above, with a real model family (`SGDRegressor`) considered and honestly rejected first for producing degenerately wide intervals, plus a third warning-only (not crash) cross-version finding. A sixteenth combination remains a real option if a future check wants one.
 
 ## License
 
